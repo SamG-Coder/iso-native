@@ -157,7 +157,7 @@ void run(int count, char** words) {
   iso_engine* engine = nullptr;
   check(iso_engine_create(&desc, &engine));
   const std::unique_ptr<iso_engine, decltype(&iso_engine_destroy)> owner(engine, iso_engine_destroy);
-  const auto native = std::filesystem::path(__FILE__).parent_path().parent_path();
+  const auto assets = std::filesystem::path(__FILE__).parent_path().parent_path() / "game" / "assets";
   game::Realm world(engine);
   std::printf("soils after %.2f s\n", since(start));
   for (double told = 0; !world.follow(frame.camera.target[0], frame.camera.target[2]);) {
@@ -170,11 +170,11 @@ void run(int count, char** words) {
   frame.camera.target[1] = std::max(ground, water);
   std::optional<Hero> hero;
   if (!clip.empty()) {
-    hero.emplace(engine, native.parent_path() / "game" / "assets" / "hero");
+    hero.emplace(engine, assets / "hero");
     hero->stand(frame.camera.target, facing, clip.c_str(), phase);
   }
 
-  if (with_things) layThings(engine, native.parent_path() / "game" / "assets" / "props" / "woodland.glb", frame.camera.target);
+  if (with_things) layThings(engine, assets / "props" / "woodland.glb", frame.camera.target);
 
   if (walk) {
     measureWalk(engine, world, frame, walk);

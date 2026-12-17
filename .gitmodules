@@ -1,0 +1,4 @@
+[submodule "vendor/treegen"]
+	path = vendor/treegen
+	url = https://github.com/SamG-Coder/treegen-native.git
+	branch = main

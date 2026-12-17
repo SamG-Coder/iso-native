@@ -1,14 +1,16 @@
 // Writes a piece of the game's land as the JavaScript version plants it, for tests/test_land.cpp to compare with.
 //
-//   node native/tools/export.mjs <x> <z>       land around a place, in metres from the middle of the map
+//   node tools/export.mjs <x> <z>       land around a place, in metres from the middle of the map
 //
-// The files land in native/cache/land. All numbers are little-endian 32-bit words, and a text is its length followed
+// Where the web version is says web.mjs. The files land in cache/land. All numbers are little-endian 32-bit words, and a text is its length followed
 // by its letters, filled up to whole words.
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { CHUNK, WINDOW_CHUNKS } from '../../engine/chunk.js'
-import { Planter } from '../../game/scene/planter.js'
+import { fileURLToPath } from 'node:url'
+import { web } from './web.mjs'
 
-const OUT = 'native/cache/land'
+const { CHUNK, WINDOW_CHUNKS } = await web('engine/chunk.js')
+const { Planter } = await web('game/scene/planter.js')
+const OUT = fileURLToPath(new URL('../cache/land', import.meta.url))
 const [x = 0, z = 0] = process.argv.slice(2).map(Number)
 const planter = new Planter()
 const pieces = []

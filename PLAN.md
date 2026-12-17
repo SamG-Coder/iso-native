@@ -1,7 +1,7 @@
-# iso native: state and plan
+# State and plan
 
-The engine of this repository as a native library: C++ 23, raw Vulkan 1.4, one plain C header, so that
-any language can use it. The game then runs on top of that header and nothing else.
+The engine of [iso-rpg-engine](https://github.com/SamG-Coder/iso-rpg-engine) as a native library: C++ 23, raw Vulkan
+1.4, one plain C header, so that any language can use it. The game then runs on top of that header and nothing else.
 
 ## Rules
 
@@ -22,20 +22,10 @@ any language can use it. The game then runs on top of that header and nothing el
 | `src/render`    | Camera, sky, land, background baker, water, the frame                          |
 | `src/actors`    | Models, skeletons, cloth, wading, live impostors                               |
 | `shaders`       | Slang. A line `// entry: name stage` makes a function part of the library      |
-| `treegen`       | TreeGen as a library of its own: trees, flowers, rocks... from recipes, with its own C interface |
+| `vendor/treegen` | [treegen-native](https://github.com/SamG-Coder/treegen-native), a repository of its own: grows trees, flowers and rocks from recipes |
 | `game`          | The game on top of both: `land` decides what grows where, `realm` keeps it loaded |
 | `samples`       | `meadow.c`, the smallest program there is, and `explorer.cpp`, a window        |
-| `tools`         | `export.mjs` writes land that the JavaScript version planted, to compare with   |
-
-## Build
-
-Needs Visual Studio 2026 or any C++ 23 compiler, CMake, and the Vulkan SDK (headers and `slangc`).
-
-```powershell
-cmake -S native -B native/build -G "Visual Studio 18 2026"
-cmake --build native/build --config Release
-native/build/bin/Release/explorer.exe 0,0
-```
+| `tools`         | `export.mjs` writes land that the JavaScript version planted, for `tests` to compare with |
 
 ## Done
 
@@ -51,6 +41,7 @@ stands 6 seconds after the start, with every plant grown from its recipe.
 
 ## Next
 
+- [ ] The web version has moved on since the port began: the Roman city of Goldacre, and lighter work for phones
 - [ ] Walking: obstacles, slopes and ways around them (`land.js`, `walker.js`)
 - [ ] Harvest, fallen trees, firepits, daylight
 - [ ] Characters: clothes, hands, work, fighting, swimming, others than the player
