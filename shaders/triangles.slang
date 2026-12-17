@@ -4,13 +4,12 @@
 #pragma once
 
 [[vk::binding(6)]] RaytracingAccelerationStructure scene;
-[[vk::binding(8)]] StructuredBuffer<Instance> instances;
-[[vk::binding(10)]] StructuredBuffer<Species> speciesTable;
+[[vk::binding(8)]] StructuredBuffer<RayThing> things;
 
 struct Hit {
   float distance; // negative on a miss
   uint triangle;
-  uint source; // the number of a plant, or GROUND_HIT
+  uint source; // the number of a thing, or GROUND_HIT
 };
 
 static const Hit MISS = Hit(-1.0, 0, 0);
@@ -26,13 +25,12 @@ float3 unpackDirection(uint bits) {
 
 Matter matterAt(Hit hit, float3 p) {
   if (hit.source == GROUND_HIT) { return groundMatter(p.xz); }
-  let kind = instances[hit.source].kind;
-  let triangle = ((RayTriangle*)speciesTable[kind & 0xffff].triangles)[hit.triangle];
+  let thing = things[hit.source];
+  let triangle = ((RayTriangle*)thing.triangles)[hit.triangle];
   let colour = float3((uint3(triangle.colour) >> uint3(0, 8, 16)) & 255) / 255.0;
   if (triangle.colour >> 24 == 0) { return Matter(colour * colour, float3(0.0)); }
   let n = unpackDirection(triangle.normal);
-  let turn = float(kind >> 16) * (PI / 4.0);
-  let turned = float3(cos(turn) * n.x + sin(turn) * n.z, n.y, cos(turn) * n.z - sin(turn) * n.x);
+  let turned = float3(thing.cosine * n.x + thing.sine * n.z, n.y, thing.cosine * n.z - thing.sine * n.x);
   return Matter(colour * colour, turned);
 }
 

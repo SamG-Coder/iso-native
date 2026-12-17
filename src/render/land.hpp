@@ -9,6 +9,7 @@
 #include "render/baker.hpp"
 #include "render/bricks.hpp"
 #include "render/camera.hpp"
+#include "render/props.hpp"
 #include "world/chunk.hpp"
 
 namespace iso {
@@ -68,6 +69,9 @@ class Land {
   void show(int i, int j, std::span<const iso_chunk> arrivals);
   void tilt(int i, int j, uint32_t plant, double angle, double heading);
 
+  // Call it once per frame, after everything has found its place.
+  void placeBodies();
+
   // --- Questions
   double groundHeight(double x, double z) const { return read(x, z, &Float2::x); }  // as it is drawn
   double waterLevel(double x, double z) const { return read(x, z, &Float2::y); }
@@ -87,6 +91,7 @@ class Land {
   Image heights, soil, ground_albedo, ground_normal;
   BrickStore bricks;                // these two are what rays meet, depending on the graphics card
   std::optional<RayScene> scene;
+  Props props;
 
  private:
   static uint32_t slotOf(int i, int j);
@@ -94,7 +99,6 @@ class Land {
   void describe(uint32_t number);
   void store(Chunk chunk);
   void buildGround(std::span<const Chunk* const> changed);
-  void placeBodies();
   double read(double x, double z, float Float2::*part) const;
   Image upload(std::span<Soil> soils, Picture Soil::*picture, VkFormat format);
 
@@ -105,6 +109,8 @@ class Land {
   std::vector<Float2> all_heights_;
   std::vector<gpu::Cell> all_cells_;
   bool is_close_ = false;
+  bool is_crooked_ = false;  // something moved, and the structures for rays do not know it yet
+  uint32_t placed_props_ = 0;
 };
 
 }  // namespace iso

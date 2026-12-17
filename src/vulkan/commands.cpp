@@ -137,12 +137,7 @@ void Uploads::write(Commands& commands, const Image& to, const Region& region, c
 }
 
 void Uploads::reset() {
-  // A batch that needed several buffers will need them again, so one that holds all replaces them.
-  if (buffers_.size() > 1) {
-    for (const Buffer& buffer : buffers_) size_ = std::max(size_, buffer.size);
-    size_ *= 2;
-    buffers_.clear();
-  }
+  if (buffers_.size() > 1) buffers_.resize(1);
   used_ = 0;
 }
 

@@ -282,8 +282,8 @@ void Device::createSamplers() {
 
 // --- Memory -----------------------------------------------------------------
 
-constexpr VkDeviceSize block_size = 256ull << 20;
-constexpr VkDeviceSize alone_size = 64ull << 20;  // from here on things get memory of their own
+constexpr VkDeviceSize block_size = 128ull << 20;
+constexpr VkDeviceSize alone_size = 32ull << 20;  // from here on things get memory of their own
 
 VkDeviceMemory Device::take(VkDeviceSize size, uint32_t type, std::byte*& mapped) {
   VkMemoryAllocateFlagsInfo flags{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO};
@@ -326,13 +326,12 @@ Memory Device::allocate(const VkMemoryRequirements& needs, VkMemoryPropertyFlags
   std::lock_guard lock(memory_mutex_);
   auto& blocks = blocks_[memory.type];
   for (uint32_t b = 0;; b++) {
-    if (b == blocks.size()) {
-      Block block;
-      block.handle = take(block_size, type, block.mapped);
-      block.free[0] = block_size;
-      blocks.push_back(std::move(block));
-    }
+    if (b == blocks.size()) blocks.emplace_back();
     Block& block = blocks[b];
+    if (!block.handle) {
+      block.handle = take(block_size, type, block.mapped);
+      block.free = {{0, block_size}};
+    }
     for (auto gap = block.free.begin(); gap != block.free.end(); ++gap) {
       const auto [start, length] = *gap;
       const VkDeviceSize offset = alignUp(start, needs.alignment);
@@ -358,7 +357,8 @@ void Device::release(const Memory& memory) {
     return;
   }
   std::lock_guard lock(memory_mutex_);
-  auto& free = blocks_[memory.type][memory.block].free;
+  Block& block = blocks_[memory.type][memory.block];
+  auto& free = block.free;
   VkDeviceSize start = memory.offset, end = memory.offset + memory.size;
   auto next = free.upper_bound(start);
   if (next != free.end() && next->first == end) {
@@ -373,6 +373,11 @@ void Device::release(const Memory& memory) {
     }
   }
   free[start] = end - start;
+  if (end - start < block_size) return;
+  // Nothing is left in this block, so others may have it.
+  vkFreeMemory(handle, block.handle, nullptr);
+  memory_used -= block_size;
+  block = {};
 }
 
 Buffer Device::buffer(VkDeviceSize size, Place place, VkBufferUsageFlags extra) {

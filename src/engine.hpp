@@ -35,6 +35,8 @@ class Engine {
   uint32_t createActor(uint32_t skeleton);
   void destroyActor(uint32_t number);
   Actor& actor(uint32_t number);
+  const SkinnedMesh& mesh(uint32_t model, const char* name) const;
+  void placeProps(uint32_t model, const char* mesh, std::span<const Matrix> places);
   void dress(uint32_t number, std::span<const iso_actor_part> parts);
   void move(uint32_t number, Vec3 position, double heading, std::span<const iso_layer> layers);
 

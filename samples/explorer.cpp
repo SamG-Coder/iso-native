@@ -1,7 +1,7 @@
 // Shows a piece of the game's world in a window.
 //   explorer <place> [--at x z] [--height metres] [--heading 0-7] [--sun elevation azimuth]
 //            [--flags n] [--debug view] [--size w h] [--picture file.ppm [frames]] [--walk seconds]
-//            [--hero clip phase heading]
+//            [--hero clip phase heading] [--things]
 // Arrow keys or WASD move, Q and E turn, the wheel zooms, page up and down move the sun.
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN
@@ -74,6 +74,19 @@ double since(std::chrono::steady_clock::time_point start) {
   return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
 }
 
+// Lays some of the game's tools in a ring on the ground, upright so that their shadows show.
+void layThings(iso_engine* engine, const std::filesystem::path& path, const double (&middle)[3]) {
+  const size_t bytes = std::filesystem::file_size(path);
+  iso_model model = 0;
+  check(iso_model_load(engine, File(path).take<char>(bytes), bytes, 0, &model));
+  const char* names[] = {"axe", "knife", "log", "stick", "stone", "wood"};
+  for (int i = 0; i < 6; i++) {
+    const float turn = float(i) * 1.047f, s = std::sin(turn), c = std::cos(turn);
+    const float matrix[16] = {c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, float(middle[0]) + s * 1.2f, float(middle[1]) + 0.6f, float(middle[2]) + c * 1.2f, 1};
+    if (iso_props_place(engine, model, names[i], matrix, 1) != ISO_OK) std::printf("%s\n", iso_last_error());
+  }
+}
+
 // Lets the camera follow someone who runs, and prints how long every step of a frame took on average.
 void measureWalk(iso_engine* engine, iso_frame frame, double seconds) {
   for (int i = 0; i < 300; i++) check(iso_render(engine, &frame, nullptr));
@@ -113,6 +126,7 @@ void run(int count, char** words) {
   double walk = 0;
   std::string clip;
   float phase = 0, facing = 0;
+  bool with_things = false;
   for (int i = 2; i < count; i++) {
     const std::string_view word = words[i];
     const auto number = [&] { return std::atof(words[++i]); };
@@ -124,6 +138,7 @@ void run(int count, char** words) {
     else if (word == "--debug") frame.debug_view = uint32_t(number());
     else if (word == "--size") width = uint32_t(number()), height = uint32_t(number());
     else if (word == "--walk") walk = number();
+    else if (word == "--things") with_things = true;
     else if (word == "--hero") clip = words[++i], phase = float(number()), facing = float(number());
     else if (word == "--picture") {
       picture = words[++i];
@@ -155,6 +170,8 @@ void run(int count, char** words) {
     hero.emplace(engine, native.parent_path() / "game" / "assets" / "hero");
     hero->stand(frame.camera.target, facing, clip.c_str(), phase);
   }
+
+  if (with_things) layThings(engine, native.parent_path() / "game" / "assets" / "props" / "woodland.glb", frame.camera.target);
 
   if (walk) {
     measureWalk(engine, frame, walk);

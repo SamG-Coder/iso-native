@@ -40,6 +40,7 @@ Land::Land(Device& device, Frames& frames, Jobs& jobs, std::span<Soil> soils, co
       ground_albedo(upload(soils, &Soil::albedo, VK_FORMAT_R8G8B8A8_SRGB)),
       ground_normal(upload(soils, &Soil::normal, VK_FORMAT_R8G8B8A8_UNORM)),
       bricks(device, frames),
+      props(device, frames),
       water_(water.value_or(Water{})),
       all_heights_(size_t(side_texels) * side_texels),
       all_cells_(size_t(WINDOW_CELLS) * WINDOW_CELLS) {
@@ -110,8 +111,7 @@ void Land::useCardsFor(double pixels_per_metre) {
 void Land::describe(uint32_t number) {
   const Kind& kind = *kinds_[number];
   const Card& card = cardOf(kind);
-  const Species row{card.rect, card.depth_radius, card.texels_per_metre, kind.follows_ground, 0, card.tiles.address,
-                    kind.body.triangles.address};
+  const Species row{card.rect, card.depth_radius, card.texels_per_metre, kind.follows_ground, 0, card.tiles.address, 0};
   frames_.uploads().write(frames_.commands(), species_table, number * sizeof row, &row, sizeof row);
   frames_.commands().sync();
 }
@@ -175,7 +175,7 @@ void Land::show(int i, int j, std::span<const iso_chunk> arrivals) {
     std::vector<const Chunk*> changed;
     for (const iso_chunk& desc : arrivals) changed.push_back(chunks_[slotOf(desc.i, desc.j)].get());
     buildGround(changed);
-    placeBodies();
+    is_crooked_ = true;
   }
   version++;
 }
@@ -204,13 +204,21 @@ void Land::buildGround(std::span<const Chunk* const> changed) {
 
 // Tells the hardware where every plant stands that it can meet, and how it leans.
 void Land::placeBodies() {
+  if (!scene || (!is_crooked_ && props.version == placed_props_)) return;
+  is_crooked_ = false;
+  placed_props_ = props.version;
   std::vector<Standing> standing;
+  for (const auto& [body, at] : props.things()) {
+    VkTransformMatrixKHR place;
+    for (size_t row = 0; row < 3; row++)
+      for (size_t column = 0; column < 4; column++) place.matrix[row][column] = at[column * 4 + row];
+    standing.push_back({body, place});
+  }
   for (const auto& chunk : chunks_) {
     if (!chunk) continue;
-    for (uint32_t n = 0; n < chunk->instances.size(); n++) {
-      const Instance& item = chunk->instances[n];
-      const Structure& body = kinds_[item.kind & 0xffff]->body.structure;
-      if (!body) continue;
+    for (const Instance& item : chunk->instances) {
+      const RayBody& body = kinds_[item.kind & 0xffff]->body;
+      if (!body.structure) continue;
       const double turn = (item.kind >> 16) * pi / 4, s = std::sin(turn), c = std::cos(turn);
       Vec3 axes[3] = {{c, 0, s}, {0, 1, 0}, {-s, 0, c}};  // rows: x, y and z of the world
       if (item.tilt != 0) {
@@ -229,7 +237,7 @@ void Land::placeBodies() {
         for (int k = 0; k < 3; k++) place.matrix[row][k] = float(axes[row][k] * item.scale);
         place.matrix[row][3] = at[row];
       }
-      standing.push_back({&body, place, chunk->slot * MAX_PLANTS + n});
+      standing.push_back({&body, place});
     }
   }
   scene->place(standing);
@@ -297,7 +305,7 @@ void Land::tilt(int i, int j, uint32_t plant, double angle, double heading) {
       std::hypot(std::max(-edge.x, edge.z), edge.w / std::sqrt(2.0 / 3)) * item.scale;
   const Vec3 position{item.position.x, item.position.y, item.position.z};
   changes.push_back({position, radius, scene.has_value()});
-  if (scene) placeBodies();
+  is_crooked_ = true;
   chunk.tilted.reset();
   if (angle != 0) chunk.tilted = {position, radius};
 }

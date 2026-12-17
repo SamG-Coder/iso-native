@@ -61,9 +61,8 @@ struct RayBody {
 RayBody buildBody(Device& device, Bench& bench, Uploads& uploads, const Outline& outline);
 
 struct Standing {
-  const Structure* structure;
+  const RayBody* body;
   VkTransformMatrixKHR place;
-  uint32_t number;  // that a ray gets back when it hits
 };
 
 // The ground of all chunks and everything that stands on it.
@@ -78,6 +77,7 @@ class RayScene {
   void place(std::span<const Standing> standing);
 
   VkAccelerationStructureKHR top() const { return top_.handle; }
+  const Buffer& things() const { return things_; }  // RayThing, in the order in which they were placed
   uint64_t bytes() const;
 
   static constexpr uint32_t side = gpu::CHUNK_TEXELS + 1;  // corners along one side of a chunk
@@ -88,6 +88,7 @@ class RayScene {
   std::array<Structure, gpu::WINDOW_CHUNKS * gpu::WINDOW_CHUNKS> ground_;
   Buffer ground_index_;
   Structure top_;
+  Buffer things_;
 };
 
 }  // namespace iso

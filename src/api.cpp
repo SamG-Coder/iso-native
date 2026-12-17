@@ -265,6 +265,22 @@ iso_result iso_actor_stance(iso_engine* engine, iso_actor actor, const iso_stanc
   });
 }
 
+iso_result iso_props_place(iso_engine* engine, iso_model model, const char* mesh, const float* matrices, uint32_t count) {
+  return with(engine, [&] {
+    iso::expect(matrices || !count, "The matrices are missing");
+    engine->placeProps(model, mesh, {reinterpret_cast<const iso::Matrix*>(matrices), count});
+  });
+}
+
+iso_result iso_mesh_distance(iso_engine* engine, iso_model model, const char* mesh, const float matrix[16],
+                             const double origin[3], const double direction[3], double* distance) {
+  return with(engine, [&] {
+    iso::Matrix place;
+    std::copy_n(matrix, 16, place.m.begin());
+    *distance = iso::distanceTo(engine->mesh(model, mesh), place, vector(origin), vector(direction));
+  }, matrix, origin, direction, distance);
+}
+
 iso_result iso_actor_wetness(iso_engine* engine, iso_actor actor, float height, float* wetness, float* depth) {
   return with(engine, [&] {
     const iso::Actor& who = engine->actor(actor);

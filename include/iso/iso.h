@@ -356,6 +356,15 @@ typedef struct iso_stance {
 
 ISO_API iso_result iso_actor_stance(iso_engine* engine, iso_actor actor, const iso_stance* stance);
 
+/* Puts copies of a rigid mesh into the world, in place of those that were there before: 16 numbers for
+ * each, column by column. They may be turned and moved but not scaled. `mesh` may be NULL for the first. */
+ISO_API iso_result iso_props_place(iso_engine* engine, iso_model model, const char* mesh, const float* matrices,
+                                   uint32_t count);
+
+/* How far a ray travels until it meets a mesh that stands at a place. Infinity if it misses. */
+ISO_API iso_result iso_mesh_distance(iso_engine* engine, iso_model model, const char* mesh, const float matrix[16],
+                                     const double origin[3], const double direction[3], double* distance);
+
 /* How wet someone is at a height above the soles, 0 to 1, and how deep they stand in water. */
 ISO_API iso_result iso_actor_wetness(iso_engine* engine, iso_actor actor, float height, float* wetness,
                                      float* depth);

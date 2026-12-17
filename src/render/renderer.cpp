@@ -136,6 +136,7 @@ void Renderer::render(const Projection& camera, const Scene& scene,
   const bool starts_over = !previous_ || past.heading != camera.heading;
   const bool was_wet = water_in_view_;
   land_.useCardsFor(camera.pixels_per_metre);
+  land_.placeBodies();
   lookAround(camera);
 
   View view = viewOf(camera, past, scene, starts_over);
@@ -259,9 +260,9 @@ Bounds Renderer::rays() const {
           land_.ground_albedo,
           scene ? Bound(scene->top()) : Bound(land_.bricks.voxels),
           land_.cells,
-          scene ? land_.instances : land_.brick_parts,
+          scene ? scene->things() : land_.brick_parts,
           cache_cells_,
-          scene ? land_.species_table : land_.bricks.directories};
+          land_.bricks.directories};
 }
 
 // --- Passes -----------------------------------------------------------------
@@ -306,6 +307,7 @@ void Renderer::rasterise(Commands& commands) {
   commands.beginDrawing({{targets_.albedo.view}, {targets_.normal.view}}, targets_.depth.view, width_, height_);
   commands.use(cards_, bounds);
   vkCmdDrawIndirect(commands.handle, draw_.handle, 0, 1, 0);
+  land_.props.draw(commands, view());
   commands.use(terrain_, bounds);
   const auto [left, back] = land_.origin();
   for (const uint32_t slot : ground_) {

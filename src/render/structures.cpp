@@ -269,11 +269,18 @@ void RayScene::place(std::span<const Standing> standing) {
   constexpr VkTransformMatrixKHR here{{{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}}};
   for (const Structure& ground : ground_)
     if (ground) add(ground, here, GROUND_HIT);
-  for (const auto& [structure, place, number] : standing) add(*structure, place, number);
+  std::vector<RayThing> things;
+  for (const auto& [body, place] : standing) {
+    add(body->structure, place, uint32_t(things.size()));
+    const double s = place.matrix[0][2], c = place.matrix[0][0], size = std::max(1e-9, std::hypot(s, c));
+    things.push_back({body->triangles.address, float(s / size), float(c / size)});
+  }
 
   Commands& commands = frames_.commands();
   commands.sync();
   const std::span items(all);
+  things_ = device_.buffer(std::span(things).size_bytes());
+  frames_.uploads().write(commands, things_, 0, std::span<const RayThing>(things));
   const Buffer list = device_.buffer(items.size_bytes(), Place::card, build_input);
   frames_.uploads().write(commands, list, 0, std::span<const VkAccelerationStructureInstanceKHR>(items));
   commands.sync();

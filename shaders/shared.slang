@@ -38,7 +38,13 @@ struct Species {
   float4 rect; // card bounds in metres: right, up
   float depthRadius; float texelsPerMetre; uint followsGround; uint pad0;
   uint64_t tiles; // address of its card, see tile.slang
-  uint64_t triangles; // address of what every triangle reflects, if rays are traced by hardware
+  uint64_t pad1;
+};
+
+// Something that ray tracing hardware can meet.
+struct RayThing {
+  uint64_t triangles; // address of what each of them reflects
+  float sine; float cosine; // of the way it is turned
 };
 
 // What a ray learns from the triangle that it hits.
@@ -47,7 +53,7 @@ struct RayTriangle {
   uint normal; // unfolded onto a square, two numbers of 16 bits
 };
 
-static const uint GROUND_HIT = 0xffffff; // as the number of an instance
+static const uint GROUND_HIT = 0xffffff; // as the number of a thing
 
 // A square of the flat grid that rays step through.
 struct Cell {

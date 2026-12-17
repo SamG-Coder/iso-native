@@ -104,7 +104,7 @@ class Uploads {
 
   Device& device_;
   VkDeviceSize size_, used_ = 0;
-  std::vector<Buffer> buffers_;  // the first is kept, further ones are only for crowded batches
+  std::vector<Buffer> buffers_;  // the first is kept, further ones are only for a crowded batch
 };
 
 }  // namespace iso

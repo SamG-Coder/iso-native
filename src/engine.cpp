@@ -170,7 +170,7 @@ bool Engine::render(const iso_frame& frame) {
   if (has_cut) cut = {frame.cut_position[0], frame.cut_position[1], frame.cut_position[2], frame.cut_radius, frame.cut_strength};
   std::vector<double> picture{double(camera.heading), camera.pixels_per_metre, camera.origin[0], camera.origin[1],
                               camera.focus.x, camera.focus.y, camera.focus.z, double(width_), double(frame.debug_view),
-                              double(land_->version)};
+                              double(land_->version), double(land_->props.version)};
   picture.append_range(lighting);
   picture.append_range(cut);
   const bool is_moving = !land_->changes.empty();
@@ -309,13 +309,22 @@ Actor& Engine::actor(uint32_t number) {
   return *actors_[number - 1];
 }
 
+const SkinnedMesh& Engine::mesh(uint32_t model, const char* name) const {
+  const auto& meshes = this->model(model).meshes;
+  const auto found = std::ranges::find_if(meshes, [&](const SkinnedMesh& mesh) { return !name || mesh.name == name; });
+  if (found == meshes.end()) fail(ISO_ERROR_NOT_FOUND, "Model {} has no mesh {}", model, name ? name : "at all");
+  return *found;
+}
+
+void Engine::placeProps(uint32_t model, const char* name, std::span<const Matrix> places) {
+  const SkinnedMesh& mesh = this->mesh(model, name);
+  land().props.place({model, uint32_t(&mesh - this->model(model).meshes.data())}, mesh, places);
+}
+
 void Engine::dress(uint32_t number, std::span<const iso_actor_part> parts) {
   expect(renderer_ != nullptr, "There is no world yet, see iso_world_create");
   std::vector<Outfit> outfits;
   for (const iso_actor_part& part : parts) {
-    const Model& model = this->model(part.model);
-    const auto mesh = std::ranges::find_if(model.meshes, [&](const SkinnedMesh& item) { return !part.mesh || item.name == part.mesh; });
-    if (mesh == model.meshes.end()) fail(ISO_ERROR_NOT_FOUND, "Model {} has no mesh {}", part.model, part.mesh ? part.mesh : "at all");
     gpu::Look look{};
     look.tint = {part.tint[0], part.tint[1], part.tint[2]};
     look.hair = float(part.hair);
@@ -327,7 +336,7 @@ void Engine::dress(uint32_t number, std::span<const iso_actor_part> parts) {
       look.train = part.drape_train ? 1.0f : 0.0f;
     }
     if (part.rigid || !actor(number).skeleton) look.mount = std::bit_cast<gpu::float4x4>(Matrix{});
-    Outfit outfit = renderer_->tailor(*mesh, look);
+    Outfit outfit = renderer_->tailor(mesh(part.model, part.mesh), look);
     outfit.swings = drapes;
     if (drapes && !part.drape_train) outfit.hem = part.drape_edge;
     outfits.push_back(std::move(outfit));

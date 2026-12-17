@@ -54,7 +54,7 @@ struct Baker::Workshop {
         directory(own(device.buffer(VkDeviceSize(directory_words) * 4))),
         tiles(own(device.buffer(4 + VkDeviceSize(directory_words) * most_tile_words * 4))),
         used(own(device.buffer(16, Place::back))),
-        uploads(device, 64 << 20) {
+        uploads(device, 16 << 20) {
     const Drawing cards{
         .buffers = {{0, 12, VK_VERTEX_INPUT_RATE_VERTEX},
                     {1, 12, VK_VERTEX_INPUT_RATE_VERTEX},
