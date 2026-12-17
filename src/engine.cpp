@@ -104,6 +104,9 @@ void Engine::createWorld(const iso_world_desc& desc) {
   if (desc.reflectivity != 0)
     water = Water{{desc.absorption[0], desc.absorption[1], desc.absorption[2]},
                   {desc.tint[0], desc.tint[1], desc.tint[2]}, desc.reflectivity, desc.ripple};
+  const std::scoped_lock lock(newcomers_.mutex);
+  newcomers_.names.clear();
+  newcomers_.count = 0;
   baker_.reset();
   renderer_.reset();
   land_.reset();
@@ -128,13 +131,25 @@ uint32_t Engine::addSpecies(const iso_species_desc& desc) {
   source.follows_ground = desc.flags & ISO_SPECIES_FOLLOWS_GROUND;
   source.light = desc.flags & ISO_SPECIES_LIGHT;
   source.close_density = desc.close_density;
-  const uint32_t number = land().reserve(source.name);
+  // Other threads may be here while this engine draws, so its tables hear of the newcomer later.
+  const std::scoped_lock lock(newcomers_.mutex);
+  land();
+  if (newcomers_.count == ISO_MAX_SPECIES) fail(ISO_ERROR_FULL, "There is no room for more than {} species", ISO_MAX_SPECIES);
+  const uint32_t number = newcomers_.count++;
+  newcomers_.names.push_back(source.name);
   baker_->add(number, std::move(source));
   return number;
 }
 
+
 void Engine::adoptSpecies() {
-  for (Prepared& species : baker_->collect()) {
+  std::vector<Prepared> prepared = baker_->collect();
+  {
+    const std::scoped_lock lock(newcomers_.mutex);
+    for (std::string& name : newcomers_.names) land_->welcome(std::move(name));
+    newcomers_.names.clear();
+  }
+  for (Prepared& species : prepared) {
     if (!species.error.empty()) log_(ISO_LOG_ERROR, "{} could not be prepared: {}", species.name, species.error);
     land_->adopt(std::move(species));
   }

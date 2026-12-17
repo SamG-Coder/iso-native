@@ -57,7 +57,7 @@ class Land {
   Land(Device& device, Frames& frames, Jobs& jobs, std::span<Soil> soils, const std::optional<Water>& water);
 
   // --- Species
-  uint32_t reserve(std::string name);  // a number for a species that is on its way
+  void welcome(std::string name);  // an entry for the next species, which is on its way
   void adopt(Prepared species);
   const std::vector<std::unique_ptr<Kind>>& kinds() const { return kinds_; }
   // Near cameras are shown finer pictures.

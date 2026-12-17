@@ -15,7 +15,7 @@ class Engine {
   void resize(uint32_t width, uint32_t height);
   void createWorld(const iso_world_desc& desc);
 
-  uint32_t addSpecies(const iso_species_desc& desc);
+  uint32_t addSpecies(const iso_species_desc& desc);  // the only one that other threads may call
   const Land::Kind& species(uint32_t number);
   Land& land();
 
@@ -63,6 +63,12 @@ class Engine {
     std::vector<double> lighting, cut, picture;
     uint32_t since_light = 0, since_cut = 0, since_picture = 0;
   } seen_;
+  // Species that have a number already, but no entry in the tables of the land yet.
+  struct {
+    std::mutex mutex;
+    std::vector<std::string> names;
+    uint32_t count = 0;
+  } newcomers_;
   double cpu_milliseconds_ = 0;
 };
 

@@ -2,19 +2,15 @@
 #include <chrono>
 #include <cstdio>
 
+#include "base/file.hpp"
 #include "land/planter.hpp"
-#include "world_file.hpp"
 
 using namespace game;
 
 static int compare(const std::filesystem::path& path) {
   File file(path);
   std::vector<std::string> names;
-  for (uint32_t count = file.next(); count > 0; count--) {
-    names.push_back(file.text());
-    file.take<uint32_t>(2);
-  }
-  file.take<int>(2);
+  for (uint32_t count = file.next(); count > 0; count--) names.push_back(file.text());
   const int count = file.next<int>();
   struct Expected {
     Place2 chunk;
@@ -52,7 +48,7 @@ static int compare(const std::filesystem::path& path) {
     for (int n = 0; n < expected.plant_count; n++) {
       const iso_plant& a = expected.plants[n];
       const Plant& b = planted.plants[size_t(n)];
-      if (names[a.species - 1] != all_species[b.species].name || int(a.heading) != b.heading) wrong++;
+      if (names[a.species] != all_species[b.species].name || int(a.heading) != b.heading) wrong++;
       worst_place = std::max({worst_place, std::abs(a.x - b.x), std::abs(a.y - b.y), std::abs(a.z - b.z),
                               std::abs(a.scale - b.scale), std::abs(a.tint - b.tint)});
     }

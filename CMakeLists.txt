@@ -35,6 +35,8 @@ iso_embed_shaders(iso)
 
 option(ISO_SAMPLES "Build the game, the samples and tests" ON)
 if(ISO_SAMPLES)
+  set(TREEGEN_TESTS OFF CACHE BOOL "Build the comparison with the JavaScript version")
+  add_subdirectory(treegen)
   add_subdirectory(game)
   add_subdirectory(samples)
   enable_testing()

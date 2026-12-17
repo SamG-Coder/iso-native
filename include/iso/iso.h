@@ -10,7 +10,8 @@
  *   - Nothing that is passed in is kept. Arrays may be freed as soon as a function returns.
  *   - Things are known by numbers, never by pointers into the library. Zero is never a valid one.
  *   - Lengths are metres, angles radians, times seconds. x points east, y up, z south.
- *   - One engine is used from one thread at a time. It spreads its own work over all cores.
+ *   - One engine is used from one thread at a time, but for iso_species_add. It spreads its own work over
+ *     all cores.
  */
 #ifndef ISO_H
 #define ISO_H
@@ -167,7 +168,8 @@ typedef struct iso_species_desc {
   float close_density;     /* texels per metre of a second, finer picture for a near camera, or 0 */
 } iso_species_desc;
 
-/* Takes in a plant and starts to prepare it in the background. The call itself only copies. */
+/* Takes in a plant and starts to prepare it in the background. The call itself only copies. It is the one
+ * function that other threads may call while the engine is at work, so that nobody has to wait for it. */
 ISO_API iso_result iso_species_add(iso_engine* engine, const iso_species_desc* desc, iso_species* out);
 
 /* ISO_OK once chunks can be planted with it, ISO_ERROR_NOT_READY before that. */

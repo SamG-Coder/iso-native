@@ -1,6 +1,9 @@
 // Dresses an English man from the game's models and lets him stand, walk or run.
 #pragma once
-#include "world_file.hpp"
+#include <array>
+
+#include "base/check.hpp"
+#include "base/file.hpp"
 
 class Hero {
  public:
@@ -28,6 +31,8 @@ class Hero {
   }
 
  private:
+  using File = game::File;
+  static void check(iso_result result) { game::check(result); }
   iso_model load(const std::string& name, iso_model skeleton) {
     const auto path = folder_ / (name + ".glb");
     const size_t bytes = std::filesystem::file_size(path);

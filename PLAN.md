@@ -22,8 +22,10 @@ any language can use it. The game then runs on top of that header and nothing el
 | `src/render`    | Camera, sky, land, background baker, water, the frame                          |
 | `src/actors`    | Models, skeletons, cloth, wading, live impostors                               |
 | `shaders`       | Slang. A line `// entry: name stage` makes a function part of the library      |
+| `treegen`       | TreeGen as a library of its own: trees, flowers, rocks... from recipes, with its own C interface |
+| `game`          | The game on top of both: `land` decides what grows where, `realm` keeps it loaded |
 | `samples`       | `meadow.c`, the smallest program there is, and `explorer.cpp`, a window        |
-| `tools`         | `export.mjs` writes what the JavaScript version makes into `cache/`            |
+| `tools`         | `export.mjs` writes land that the JavaScript version planted, to compare with   |
 
 ## Build
 
@@ -32,27 +34,27 @@ Needs Visual Studio 2026 or any C++ 23 compiler, CMake, and the Vulkan SDK (head
 ```powershell
 cmake -S native -B native/build -G "Visual Studio 18 2026"
 cmake --build native/build --config Release
-node native/tools/export.mjs 0 0
 native/build/bin/Release/explorer.exe 0,0
 ```
 
 ## Done
 
 - [x] C interface, engine, window output, reading pictures back
-- [x] All shaders of `engine/shaders`
-- [x] `engine/`: camera, sky, chunk, voxelize, bricks, mips, cardframe, culling (now on the graphics
-      card), impostor (now `render/baker`), world (now `render/land`), waves, wake, drops, wading, cloth,
-      model, actors, renderer, engine
-- [x] Same picture as the web version around 0, 0: mean difference 0.6 of 255 in blocks of 8 x 8 pixels
+- [x] All of `engine/` with its shaders: light, land, water, impostors, characters, rigid meshes
+- [x] Rays by hardware: triangles of every species, leaves cut by opacity micromaps. Voxels remain for cards without
+- [x] TreeGen: all 1,536 species, the same plant as in JavaScript down to every corner and texel
+- [x] `game/scene`: map, land, planting, and the streaming world of `realm.js` and `flora.js`
+- [x] Same picture as the web version: mean difference 0.6 of 255 in blocks of 8 x 8 pixels, with voxel rays
+
+Measured on a GeForce RTX 5080 at 1920 x 1080: 1.2 ms a frame while walking, where the web version takes 5. A place
+stands 5 seconds after the start, with every plant grown from its recipe.
 
 ## Next
 
-- [ ] Characters on screen, compared with the web version
-- [ ] `engine/rigid.js` and `engine/picking.js`: rigid meshes in the world
-- [ ] Rays by hardware: triangles of every species, opacity micromaps, one structure per window
+- [ ] Walking: obstacles, slopes and ways around them (`land.js`, `walker.js`)
+- [ ] Harvest, fallen trees, firepits, daylight
+- [ ] Characters: clothes, hands, work, fighting, swimming, others than the player
+- [ ] Input and screens. The library has no way to draw text and flat pictures yet
 - [ ] Native limits: early depth for cards, baking speed, frames without waiting
-- [ ] `game/scene`: noise, map, land, planting, as part of the game
-- [ ] TreeGen as its own library in `treegen/`
-- [ ] Characters, gameplay, screens
 - [ ] Bindings for Python and C#
 - [ ] DirectX 12

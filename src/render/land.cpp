@@ -70,11 +70,9 @@ Image Land::upload(std::span<Soil> soils, Picture Soil::*picture, VkFormat forma
 
 // --- Species ----------------------------------------------------------------
 
-uint32_t Land::reserve(std::string name) {
-  if (kinds_.size() == MAX_SPECIES) fail(ISO_ERROR_FULL, "There is no room for more than {} species", MAX_SPECIES);
+void Land::welcome(std::string name) {
   kinds_.push_back(std::make_unique<Kind>());
   kinds_.back()->name = std::move(name);
-  return uint32_t(kinds_.size() - 1);
 }
 
 void Land::adopt(Prepared species) {

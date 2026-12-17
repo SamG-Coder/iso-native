@@ -3,8 +3,6 @@
 //            [--flags n] [--debug view] [--size w h] [--picture file.ppm [frames]] [--walk seconds]
 //            [--hero clip phase heading] [--things]
 // Arrow keys or WASD move, Q and E turn, the wheel zooms, page up and down move the sun.
-#define NOMINMAX
-#define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <windowsx.h>
 
@@ -13,9 +11,14 @@
 #include <cmath>
 #include <string_view>
 
+#include <map>
 #include <optional>
+#include <thread>
 
 #include "hero.hpp"
+#include "realm/realm.hpp"
+
+using game::check, game::File;
 
 namespace {
 
@@ -88,7 +91,7 @@ void layThings(iso_engine* engine, const std::filesystem::path& path, const doub
 }
 
 // Lets the camera follow someone who runs, and prints how long every step of a frame took on average.
-void measureWalk(iso_engine* engine, iso_frame frame, double seconds) {
+void measureWalk(iso_engine* engine, game::Realm& world, iso_frame frame, double seconds) {
   for (int i = 0; i < 300; i++) check(iso_render(engine, &frame, nullptr));
   std::map<std::string, double> sums;
   const int frames = int(seconds * 60);
@@ -99,6 +102,7 @@ void measureWalk(iso_engine* engine, iso_frame frame, double seconds) {
     frame.camera.target[0] += 3.6 / 60;
     frame.camera.target[2] += 1.2 / 60;
     const double before = since(start);
+    world.follow(frame.camera.target[0], frame.camera.target[2]);
     check(iso_render(engine, &frame, nullptr));
     most = std::max(most, since(start) - before);
     iso_timing timings[64];
@@ -152,15 +156,14 @@ void run(int count, char** words) {
   desc.log = onMessage;
   iso_engine* engine = nullptr;
   check(iso_engine_create(&desc, &engine));
+  const std::unique_ptr<iso_engine, decltype(&iso_engine_destroy)> owner(engine, iso_engine_destroy);
   const auto native = std::filesystem::path(__FILE__).parent_path().parent_path();
-  WorldFile world(native / "cache", place);
-  world.createWorld(engine);
-  std::printf("world after %.2f s\n", since(start));
-  world.addSpecies(engine);
-  std::printf("species read after %.2f s\n", since(start));
-  while (!world.isGrown(engine)) check(iso_render(engine, &frame, nullptr));
-  std::printf("species ready after %.2f s\n", since(start));
-  world.showLand(engine);
+  game::Realm world(engine);
+  std::printf("soils after %.2f s\n", since(start));
+  for (double told = 0; !world.follow(frame.camera.target[0], frame.camera.target[2]);) {
+    check(iso_render(engine, &frame, nullptr));
+    if (world.progress() > told + 0.2) std::printf("%.0f%% after %.2f s\n", (told = world.progress()) * 100, since(start));
+  }
   std::printf("land shown after %.2f s\n", since(start));
   float ground = 0, water = 0;
   check(iso_ground_at(engine, frame.camera.target[0], frame.camera.target[2], &ground, &water));
@@ -174,8 +177,7 @@ void run(int count, char** words) {
   if (with_things) layThings(engine, native.parent_path() / "game" / "assets" / "props" / "woodland.glb", frame.camera.target);
 
   if (walk) {
-    measureWalk(engine, frame, walk);
-    iso_engine_destroy(engine);
+    measureWalk(engine, world, frame, walk);
     return;
   }
   if (!picture.empty()) {
@@ -185,7 +187,6 @@ void run(int count, char** words) {
     }
     printStats(engine);
     savePicture(engine, picture);
-    iso_engine_destroy(engine);
     return;
   }
 
@@ -216,10 +217,10 @@ void run(int count, char** words) {
     if (iso_ground_at(engine, camera.target[0], camera.target[2], &ground, &water) == ISO_OK)
       camera.target[1] += (std::max(ground, water) - camera.target[1]) * std::min(1.0, step * 8);
     frame.time = now;
+    world.follow(camera.target[0], camera.target[2]);
     check(iso_render(engine, &frame, nullptr));
     if (now - told > 2) printStats(engine), told = now;
   }
-  iso_engine_destroy(engine);
 }
 
 }  // namespace
