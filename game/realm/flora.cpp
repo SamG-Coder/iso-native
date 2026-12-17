@@ -86,6 +86,7 @@ iso_image imageOf(const tg_image& image) { return {image.texels, image.width, im
 }  // namespace
 
 Flora::Flora(iso_engine* engine) : engine_(engine), entries_(all_species.size()) {
+  tg_set_threads_per_plant(1);
   const unsigned threads = std::clamp(std::thread::hardware_concurrency() / 2, 1u, most_gardeners);
   for (unsigned i = 0; i < threads; i++) gardeners_.emplace_back([this] { work(); });
 }
