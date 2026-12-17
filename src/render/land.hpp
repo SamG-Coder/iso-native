@@ -40,6 +40,7 @@ class Land {
     bool is_ready = false, follows_ground = false;
     Card card, close;
     Planted planted;
+    RayBody body;
   };
   struct Tall {
     Float3 position;
@@ -76,6 +77,7 @@ class Land {
   const std::array<std::unique_ptr<Loaded>, gpu::WINDOW_CHUNKS * gpu::WINDOW_CHUNKS>& chunks() const { return chunks_; }
   Int2 origin() const { return origin_; }  // the first chunk of the window
   uint64_t cardBytes() const;
+  uint64_t rayBytes() const;
 
   const bool has_water;
   uint32_t version = 0;  // goes up with every change to what stands in the world
@@ -83,13 +85,16 @@ class Land {
 
   Buffer info, instances, species_table, cells, brick_parts;
   Image heights, soil, ground_albedo, ground_normal;
-  BrickStore bricks;
+  BrickStore bricks;                // these two are what rays meet, depending on the graphics card
+  std::optional<RayScene> scene;
 
  private:
   static uint32_t slotOf(int i, int j);
   const Card& cardOf(const Kind& kind) const { return is_close_ && kind.close.tiles ? kind.close : kind.card; }
   void describe(uint32_t number);
   void store(Chunk chunk);
+  void buildGround(std::span<const Chunk* const> changed);
+  void placeBodies();
   double read(double x, double z, float Float2::*part) const;
   Image upload(std::span<Soil> soils, Picture Soil::*picture, VkFormat format);
 

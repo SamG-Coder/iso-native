@@ -87,6 +87,21 @@ uint32_t packBlocks(const std::array<uint8_t, 3>& place, uint32_t more, uint32_t
   return (place[0] + more) | (place[1] + more) << 5 | (place[2] + more) << 10 | extra << 15;
 }
 
+using Roofs = std::array<double, cells_per_side * cells_per_side>;
+
+// Without a brick, a plant is taken to fill the whole box around it.
+void raiseRoofs(Roofs& roofs, const iso_plant& plant, const Planted& species, double x0, double z0) {
+  const double reach = species.reach * plant.scale;
+  const auto cellOf = [](double metres) { return std::clamp(int(std::floor(metres / CELL)), 0, cells_per_side - 1); };
+  const double x = plant.x - x0, z = plant.z - z0;
+  if (x + reach < 0 || z + reach < 0 || x - reach > CHUNK || z - reach > CHUNK) return;
+  for (int j = cellOf(z - reach); j <= cellOf(z + reach); j++)
+    for (int i = cellOf(x - reach); i <= cellOf(x + reach); i++) {
+      double& roof = roofs[size_t(j * cells_per_side + i)];
+      roof = std::max(roof, plant.y + species.height * plant.scale);
+    }
+}
+
 // Each cell lists the plants above it, the height below which a ray has to look closer, and
 // the tight bounds of every plant within the cell. Rays then skip what they cannot touch.
 void buildGrid(Chunk& chunk, std::span<const iso_plant> plants, std::span<const iso_plant> around,
@@ -94,10 +109,16 @@ void buildGrid(Chunk& chunk, std::span<const iso_plant> plants, std::span<const 
   const double x0 = chunk.i * double(CHUNK), z0 = chunk.j * double(CHUNK);
   std::array<std::vector<Piece>, cells_per_side * cells_per_side> lists;
   std::vector<std::pair<Turn, const Planted*>> turns;
+  Roofs roofs;
+  roofs.fill(-std::numeric_limits<double>::infinity());
   for (const auto& group : {plants, around})
     for (const iso_plant& plant : group) {
       const Planted& brick = *species[plant.species - 1];
       if (!brick.solid) continue;
+      if (brick.filled.empty()) {
+        raiseRoofs(roofs, plant, brick, x0, z0);
+        continue;
+      }
       const Turn turn(plant, brick);
       const auto number = uint32_t(turns.size());
       std::array<Piece*, lists.size()> pieces{};
@@ -132,7 +153,7 @@ void buildGrid(Chunk& chunk, std::span<const iso_plant> plants, std::span<const 
     std::ranges::stable_sort(list, std::greater{}, &Piece::roof);
     list.resize(std::min(list.size(), MAX_PARTS - chunk.parts.size()));
     const double ground = highestGround(chunk.heights, i % cells_per_side, i / cells_per_side);
-    const double roof = list.empty() ? ground : std::max(ground, list.front().roof);
+    const double roof = std::max({ground, roofs[size_t(i)], list.empty() ? ground : list.front().roof});
     chunk.top = std::max(chunk.top, roof);
     chunk.cells.push_back({uint32_t(chunk.parts.size()), uint32_t(list.size()), float(roof), float(ground)});
     for (const Piece& piece : list) {

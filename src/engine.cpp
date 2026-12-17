@@ -263,7 +263,7 @@ void Engine::measure(iso_stats& stats) const {
   stats.species = uint32_t(land_->kinds().size());
   stats.water_in_view = renderer_->isWaterInView();
   stats.picture_bytes = land_->cardBytes();
-  stats.ray_bytes = land_->bricks.bytes();
+  stats.ray_bytes = land_->rayBytes();
 }
 
 // --- Models and actors ------------------------------------------------------

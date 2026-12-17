@@ -151,8 +151,8 @@ void Device::createLogical(const Options& options) {
     return std::ranges::any_of(known, [&](auto& item) { return !std::strcmp(item.extensionName, wanted); });
   };
   has_rays = !options.software_rays && has(VK_KHR_RAY_QUERY_EXTENSION_NAME) &&
-             has(VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME) && has(VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME);
-  has_micromaps = has_rays && has(VK_EXT_OPACITY_MICROMAP_EXTENSION_NAME);
+             has(VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME) &&
+             has(VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME) && has(VK_EXT_OPACITY_MICROMAP_EXTENSION_NAME);
 
   // What the card can do is asked for in the same list in which it is switched on afterwards.
   VkPhysicalDeviceOpacityMicromapFeaturesEXT micromaps{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_OPACITY_MICROMAP_FEATURES_EXT};
@@ -170,12 +170,10 @@ void Device::createLogical(const Options& options) {
   f13.pNext = &f14;
   f14.pNext = has_rays ? &structures : nullptr;
   structures.pNext = &queries;
-  queries.pNext = has_micromaps ? &micromaps : nullptr;
+  queries.pNext = &micromaps;
   vkGetPhysicalDeviceFeatures2(physical, &features);
-  if (!queries.rayQuery || !structures.accelerationStructure) has_rays = has_micromaps = false;
-  if (!micromaps.micromap) has_micromaps = false;
+  has_rays = has_rays && queries.rayQuery && structures.accelerationStructure && micromaps.micromap;
   f14.pNext = has_rays ? &structures : nullptr;
-  queries.pNext = has_micromaps ? &micromaps : nullptr;
   structures.accelerationStructureCaptureReplay = structures.accelerationStructureHostCommands = VK_FALSE;
   micromaps.micromapCaptureReplay = micromaps.micromapHostCommands = VK_FALSE;
   features.features.robustBufferAccess = options.validate;
@@ -228,8 +226,8 @@ void Device::createLogical(const Options& options) {
     extensions.push_back(VK_KHR_RAY_QUERY_EXTENSION_NAME);
     extensions.push_back(VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME);
     extensions.push_back(VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME);
+    extensions.push_back(VK_EXT_OPACITY_MICROMAP_EXTENSION_NAME);
   }
-  if (has_micromaps) extensions.push_back(VK_EXT_OPACITY_MICROMAP_EXTENSION_NAME);
 
   VkDeviceCreateInfo info{VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO};
   info.pNext = &features;

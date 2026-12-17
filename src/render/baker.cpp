@@ -1,6 +1,7 @@
 #include "render/baker.hpp"
 
 #include "all.hpp"
+#include "render/bench.hpp"
 #include "render/camera.hpp"
 #include "render/shared.hpp"
 
@@ -15,48 +16,6 @@ constexpr uint32_t most_tile_words = 48;
 constexpr uint32_t tiles_at_once = 16384;  // per piece of work, so that frames get their turn
 constexpr VkFormat picture_format = VK_FORMAT_R8G8B8A8_UNORM;
 
-// Commands that run on a queue beside the frames. Whoever sends them off waits for them.
-class Bench {
- public:
-  Bench(Device& device, Queue& queue) : device_(device), queue_(queue) {
-    VkCommandPoolCreateInfo pool{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};
-    pool.queueFamilyIndex = queue.family;
-    check(vkCreateCommandPool(device.handle, &pool, nullptr, &pool_), "Making a command pool");
-    VkCommandBufferAllocateInfo info{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
-    info.commandPool = pool_;
-    info.commandBufferCount = 1;
-    check(vkAllocateCommandBuffers(device.handle, &info, &commands_.handle), "Making a command buffer");
-  }
-  ~Bench() { vkDestroyCommandPool(device_.handle, pool_, nullptr); }
-  Bench(const Bench&) = delete;
-
-  template <typename Work>
-  void run(Work&& work) {
-    check(vkResetCommandPool(device_.handle, pool_, 0), "Starting to prepare a plant");
-    VkCommandBufferBeginInfo info{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
-    info.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-    check(vkBeginCommandBuffer(commands_.handle, &info), "Starting to prepare a plant");
-    commands_.sync();
-    work(commands_);
-    commands_.sync();
-    check(vkEndCommandBuffer(commands_.handle), "Preparing a plant");
-    device_.wait(queue_, device_.submit(queue_, commands_.handle));
-  }
-
- private:
-  Device& device_;
-  Queue& queue_;
-  VkCommandPool pool_ = nullptr;
-  Commands commands_;
-};
-
-// For things that no frame ever sees. They are freed as soon as the baker drops them.
-template <typename Thing>
-Thing own(Thing thing) {
-  thing.at_once = true;
-  return thing;
-}
-
 const Picture white{{255, 255, 255, 255}, 1, 1, {}};
 const Picture flat{{128, 128, 255, 255}, 1, 1, {}};
 const Picture plain{{255, 255, 0, 255}, 1, 1, {}};
@@ -67,12 +26,13 @@ constexpr std::array<VkFormat, 3> map_formats = {VK_FORMAT_R8G8B8A8_SRGB, pictur
 
 }  // namespace
 
-// A species on its way. The brick is made by many threads, before its turn comes.
+// A species on its way. What rays meet is made by many threads, before its turn comes.
 struct Baker::Job {
   uint32_t number;
   SpeciesSource source;
   CardBounds bounds{};
-  std::optional<Brick> brick;
+  std::optional<Brick> brick;      // one of these two, if rays meet it at all
+  std::optional<Outline> outline;
   std::future<void> ready;
 };
 
@@ -165,7 +125,10 @@ void Baker::prepare(const std::shared_ptr<Job>& job) {
     if (part.orm.texels.empty()) part.orm = plain;
   }
   job->bounds = cardBounds(parts);
-  if (!job->source.light) job->brick = voxelize(parts);
+  if (!job->source.light) {
+    if (device_.has_rays) job->outline = outlineOf(parts);
+    else job->brick = voxelize(parts);
+  }
   for (Part& part : parts)
     for (const auto map : maps_of_part) completeMips(part.*map);
 }
@@ -202,6 +165,12 @@ void Baker::run() {
       result.card = bake(*workshop, *job, texels_per_metre);
       if (job->source.close_density > 0) result.close = bake(*workshop, *job, job->source.close_density);
       result.brick = std::move(job->brick);
+      if (job->outline) result.body = buildBody(device_, workshop->packing, workshop->uploads, *job->outline);
+      for (const Part& part : job->source.parts)
+        for (const Float3& p : part.positions) {
+          result.reach = std::max(result.reach, std::hypot(p.x, p.z));
+          result.height = std::max(result.height, p.y);
+        }
     } catch (const std::exception& error) {
       result.error = error.what();
     }

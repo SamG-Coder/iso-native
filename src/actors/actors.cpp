@@ -36,7 +36,7 @@ Actors::Actors(Device& device, Frames& frames)
       seen_(device, seenByCamera_spirv, drawActor_spirv,
             drawingOf({VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_A2B10G10R10_UNORM_PACK32})),
       shadow_(device, seenBySun_spirv, castShadow_spirv, drawingOf({})),
-      light_(device, actorlightMain_spirv, {{0, VK_TRUE}}) {
+      light_(device, device.has_rays ? actorlightMainHardware_spirv : Code(actorlightMain_spirv), {{0, VK_TRUE}}) {
   for (Buffer& info : info_) info = device.buffer(MAX_ACTORS * sizeof(ActorTile), Place::shared);
   for (Buffer& joints : joints_) joints = device.buffer(MAX_ACTORS * MAX_JOINTS * sizeof(Matrix), Place::shared);
   makeTiles(tile_sizes[0]);

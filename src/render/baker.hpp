@@ -7,8 +7,7 @@
 #include <thread>
 
 #include "base/jobs.hpp"
-#include "vulkan/commands.hpp"
-#include "world/mesh.hpp"
+#include "render/structures.hpp"
 #include "world/voxelize.hpp"
 
 namespace iso {
@@ -33,7 +32,9 @@ struct Prepared {
   uint32_t number = 0;
   std::string name, error;
   Card card, close;  // the second only if it was asked for
-  std::optional<Brick> brick;
+  std::optional<Brick> brick;  // one of these two, if rays meet it at all
+  std::optional<RayBody> body;
+  float reach = 0, height = 0;  // metres from its foot
   bool follows_ground = false;
 };
 

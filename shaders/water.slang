@@ -20,7 +20,11 @@
 static const float MIRROR_SAMPLES = 256.0;
 static const float MIRROR_NEAR = 1.2; // metres covered by screen-space rays, which catch the grass on the bank
 static const float SAME_PLACE = 0.2; // metres between a hit and a visible surface that still count as one
+#ifdef HARDWARE_RAYS
+static const float SOFTENING = 0.0;
+#else
 static const float SOFTENING = 0.08; // metres, about one voxel of a tree. Jitter this wide smooths the voxels
+#endif
 static const float BRIGHTEST = 12.0;
 
 struct Reflection { float3 light; float distance; }; // the distance is negative for open sky
@@ -45,7 +49,7 @@ Reflection mirrored(int2 pixel, float3 origin, float height) {
   return Reflection(shade(matterAt(hit, p), p), hit.distance);
 }
 
-// entry: waterMain compute
+// entry: waterMain compute rays
 [shader("compute")]
 [numthreads(8, 8, 1)]
 void waterMain(uint3 id : SV_DispatchThreadID) {

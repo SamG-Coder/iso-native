@@ -4,7 +4,7 @@
 [[vk::binding(35)]] StructuredBuffer<uint> queue; // see bridge.slang
 [[vk::binding(36)]] RWTexture2D<float2> sunlightOut; // visibility, frames between rays
 
-// entry: sunMain compute
+// entry: sunMain compute rays
 [shader("compute")]
 [numthreads(256, 1, 1)]
 void sunMain(uint3 id : SV_DispatchThreadID) {

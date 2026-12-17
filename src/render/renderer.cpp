@@ -60,10 +60,10 @@ Renderer::Renderer(Device& device, Frames& frames, Land& land)
       terrain_(device, terrainVertex_spirv, terrainFragment_spirv, surfaces(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST)),
       cards_(device, cardVertex_spirv, cardFragment_spirv, surfaces(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP)),
       bridge_(device, bridgeMain_spirv),
-      cache_(device, cacheMain_spirv, {{0, VK_TRUE}}),
-      sun_(device, sunMain_spirv, {{0, VK_TRUE}}),
-      light_(device, lightMain_spirv),
-      water_(device, waterMain_spirv, {{0, VK_TRUE}}),
+      cache_(device, device.has_rays ? cacheMainHardware_spirv : Code(cacheMain_spirv), {{0, VK_TRUE}}),
+      sun_(device, device.has_rays ? sunMainHardware_spirv : Code(sunMain_spirv), {{0, VK_TRUE}}),
+      light_(device, device.has_rays ? lightMainHardware_spirv : Code(lightMain_spirv)),
+      water_(device, device.has_rays ? waterMainHardware_spirv : Code(waterMain_spirv), {{0, VK_TRUE}}),
       soft_(device, presentVertex_spirv, softFragment_spirv, {.colours = {half_format}}),
       present_(device, presentVertex_spirv, presentFragment_spirv, {.colours = {shown_format}}, {constant(guard - edge)}),
       final_(device, finalVertex_spirv, finalFragment_spirv, {.colours = {byte_format}}, {constant(edge)}),
@@ -250,17 +250,18 @@ std::array<double, 2> Renderer::toScreen(const Projection& camera, Vec3 point) c
 
 // Everything that rays look at, in the order of rays.slang.
 Bounds Renderer::rays() const {
+  const auto& scene = land_.scene;
   return {view(),
           land_.info,
           land_.heights,
           device_.samplers.repeat,
           land_.soil,
           land_.ground_albedo,
-          land_.bricks.voxels,
+          scene ? Bound(scene->top()) : Bound(land_.bricks.voxels),
           land_.cells,
-          land_.brick_parts,
+          scene ? land_.instances : land_.brick_parts,
           cache_cells_,
-          land_.bricks.directories};
+          scene ? land_.species_table : land_.bricks.directories};
 }
 
 // --- Passes -----------------------------------------------------------------

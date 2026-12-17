@@ -12,8 +12,10 @@ namespace iso {
 
 // What has to be known about a species in order to plant it.
 struct Planted {
-  bool solid = false;       // whether rays meet it at all
-  Vec3 min;                 // these four are those of its brick
+  bool solid = false;             // whether rays meet it at all
+  double reach = 0, height = 0;   // metres from its foot
+  // These are those of its brick, and empty if rays are traced by hardware.
+  Vec3 min;
   double voxel = 0;
   std::array<int, 3> size{};
   std::vector<std::array<uint8_t, 3>> filled;
@@ -33,7 +35,7 @@ struct Chunk {
   static constexpr uint32_t gone = ~0u;
 };
 
-// Plants count species from one, as everyone outside of the library does. Inside they start at zero.
+// Without bricks, only the roofs of the cells are worked out. Plants count species from one, as everyone outside of the library does. Inside they start at zero.
 Chunk packChunk(const iso_chunk& desc, std::span<const Planted* const> species);
 
 }  // namespace iso

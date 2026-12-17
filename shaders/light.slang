@@ -63,7 +63,7 @@ float4 between(Texture2D<float4> map, float2 place) {
   );
 }
 
-// entry: lightMain compute
+// entry: lightMain compute rays
 [shader("compute")]
 [numthreads(8, 8, 1)]
 void lightMain(uint3 id : SV_DispatchThreadID) {

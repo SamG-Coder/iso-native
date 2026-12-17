@@ -143,7 +143,7 @@ class Device {
   // `draw` does everything a frame needs. The other two prepare new plants beside it.
   Queue draw, prepare, compute;
   std::string name;
-  bool has_rays = false, has_micromaps = false;
+  bool has_rays = false;  // in hardware, and outlines of leaves with them
   float timestamp_period = 1;  // nanoseconds
   uint64_t memory_total = 0;
   uint32_t scratch_alignment = 256;

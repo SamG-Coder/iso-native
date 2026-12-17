@@ -20,7 +20,7 @@ void gather(inout CacheCell cell, float3 light, float3 direction) {
   cell.blue += light.b * direction;
 }
 
-// entry: cacheMain compute
+// entry: cacheMain compute rays
 [shader("compute")]
 [numthreads(4, 4, 4)]
 void cacheMain(uint3 id : SV_DispatchThreadID) {

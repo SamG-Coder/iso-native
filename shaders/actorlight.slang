@@ -127,7 +127,7 @@ float3 actorReflection(float4 albedo, uint material, float3 normal, float3 tange
   return reflected(albedo.rgb, albedo.a, normal, direction);
 }
 
-// entry: actorlightMain compute
+// entry: actorlightMain compute rays
 [shader("compute")]
 [numthreads(8, 8, 1)]
 void actorlightMain(uint3 id : SV_DispatchThreadID) {
