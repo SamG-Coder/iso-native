@@ -47,7 +47,7 @@ native/build/bin/Release/explorer.exe 0,0
 - [x] Same picture as the web version: mean difference 0.6 of 255 in blocks of 8 x 8 pixels, with voxel rays
 
 Measured on a GeForce RTX 5080 at 1920 x 1080: 1.2 ms a frame while walking, where the web version takes 5. A place
-stands 5 seconds after the start, with every plant grown from its recipe.
+stands 6 seconds after the start, with every plant grown from its recipe.
 
 ## Next
 
