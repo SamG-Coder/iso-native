@@ -33,8 +33,9 @@ target_compile_definitions(iso PRIVATE ISO_BUILD VK_NO_PROTOTYPES VK_USE_PLATFOR
 target_link_libraries(iso PRIVATE iso_options)
 iso_embed_shaders(iso)
 
-option(ISO_SAMPLES "Build the samples and tests" ON)
+option(ISO_SAMPLES "Build the game, the samples and tests" ON)
 if(ISO_SAMPLES)
+  add_subdirectory(game)
   add_subdirectory(samples)
   enable_testing()
   add_subdirectory(tests)
