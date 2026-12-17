@@ -178,6 +178,15 @@ iso_result iso_get_stats(iso_engine* engine, iso_stats* stats) {
   }, stats);
 }
 
+iso_result iso_get_timings(iso_engine* engine, iso_timing* timings, uint32_t capacity, uint32_t* count) {
+  return with(engine, [&] {
+    iso::expect(timings || !capacity, "The timings are missing");
+    const auto& all = engine->timings();
+    *count = uint32_t(all.size());
+    std::copy_n(all.begin(), std::min<size_t>(capacity, all.size()), timings);
+  }, count);
+}
+
 iso_result iso_model_load(iso_engine* engine, const void* glb, size_t bytes, iso_model skeleton_of, iso_model* out) {
   return with(engine, [&] {
     *out = engine->loadModel({static_cast<const std::byte*>(glb), bytes}, skeleton_of);

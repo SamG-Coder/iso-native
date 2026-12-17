@@ -1,6 +1,7 @@
 // Shows a piece of the game's world in a window.
 //   explorer <place> [--at x z] [--height metres] [--heading 0-7] [--sun elevation azimuth]
-//            [--flags n] [--debug view] [--size w h] [--picture file.ppm [frames]]
+//            [--flags n] [--debug view] [--size w h] [--picture file.ppm [frames]] [--walk seconds]
+//            [--hero clip phase heading]
 // Arrow keys or WASD move, Q and E turn, the wheel zooms, page up and down move the sun.
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN
@@ -12,7 +13,9 @@
 #include <cmath>
 #include <string_view>
 
-#include "world_file.hpp"
+#include <optional>
+
+#include "hero.hpp"
 
 namespace {
 
@@ -71,6 +74,30 @@ double since(std::chrono::steady_clock::time_point start) {
   return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
 }
 
+// Lets the camera follow someone who runs, and prints how long every step of a frame took on average.
+void measureWalk(iso_engine* engine, iso_frame frame, double seconds) {
+  for (int i = 0; i < 300; i++) check(iso_render(engine, &frame, nullptr));
+  std::map<std::string, double> sums;
+  const int frames = int(seconds * 60);
+  const auto start = std::chrono::steady_clock::now();
+  double most = 0;
+  for (int i = 0; i < frames; i++) {
+    frame.time = i / 60.0;
+    frame.camera.target[0] += 3.6 / 60;
+    frame.camera.target[2] += 1.2 / 60;
+    const double before = since(start);
+    check(iso_render(engine, &frame, nullptr));
+    most = std::max(most, since(start) - before);
+    iso_timing timings[64];
+    uint32_t count = 0;
+    check(iso_get_timings(engine, timings, 64, &count));
+    for (uint32_t k = 0; k < count; k++) sums[timings[k].name] += timings[k].milliseconds, sums["all"] += timings[k].milliseconds;
+  }
+  std::printf("%d frames in %.2f s, the longest took %.1f ms\n", frames, since(start), most * 1000);
+  for (const auto& [name, sum] : sums) std::printf("  %-20s %.3f ms\n", name.c_str(), sum / frames);
+  printStats(engine);
+}
+
 void run(int count, char** words) {
   std::string place = count > 1 ? words[1] : "0,0", picture;
   iso_engine_desc desc = ISO_INIT(iso_engine_desc);
@@ -83,6 +110,9 @@ void run(int count, char** words) {
   frame.camera.target[0] = std::stod(place.substr(0, comma));
   frame.camera.target[2] = std::stod(place.substr(comma + 1));
   int frames = 600;
+  double walk = 0;
+  std::string clip;
+  float phase = 0, facing = 0;
   for (int i = 2; i < count; i++) {
     const std::string_view word = words[i];
     const auto number = [&] { return std::atof(words[++i]); };
@@ -93,19 +123,22 @@ void run(int count, char** words) {
     else if (word == "--flags") desc.flags = uint32_t(number());
     else if (word == "--debug") frame.debug_view = uint32_t(number());
     else if (word == "--size") width = uint32_t(number()), height = uint32_t(number());
+    else if (word == "--walk") walk = number();
+    else if (word == "--hero") clip = words[++i], phase = float(number()), facing = float(number());
     else if (word == "--picture") {
       picture = words[++i];
       if (i + 1 < count && words[i + 1][0] != '-') frames = int(number());
     }
   }
   const auto start = std::chrono::steady_clock::now();
-  if (picture.empty()) desc.window = openWindow();
+  if (picture.empty() && !walk) desc.window = openWindow();
   desc.width = width;
   desc.height = height;
   desc.log = onMessage;
   iso_engine* engine = nullptr;
   check(iso_engine_create(&desc, &engine));
-  WorldFile world(std::filesystem::path(__FILE__).parent_path().parent_path() / "cache", place);
+  const auto native = std::filesystem::path(__FILE__).parent_path().parent_path();
+  WorldFile world(native / "cache", place);
   world.createWorld(engine);
   std::printf("world after %.2f s\n", since(start));
   world.addSpecies(engine);
@@ -117,7 +150,17 @@ void run(int count, char** words) {
   float ground = 0, water = 0;
   check(iso_ground_at(engine, frame.camera.target[0], frame.camera.target[2], &ground, &water));
   frame.camera.target[1] = std::max(ground, water);
+  std::optional<Hero> hero;
+  if (!clip.empty()) {
+    hero.emplace(engine, native.parent_path() / "game" / "assets" / "hero");
+    hero->stand(frame.camera.target, facing, clip.c_str(), phase);
+  }
 
+  if (walk) {
+    measureWalk(engine, frame, walk);
+    iso_engine_destroy(engine);
+    return;
+  }
   if (!picture.empty()) {
     for (int i = 0; i < frames; i++) {
       frame.time = i / 60.0;

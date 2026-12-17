@@ -20,7 +20,10 @@ class Frames {
 
   // Which of the two is being written. Everything that the processor writes directly exists twice.
   uint32_t turn() const { return turn_; }
-  // Milliseconds the card took for the last frame that is known to be done.
+  // Names the step that ends here, to find out how long it took. The name has to be a literal.
+  void mark(const char* name);
+  // Of the last frame that is known to be done.
+  const std::vector<iso_timing>& timings() const { return timings_; }
   float gpuMilliseconds() const { return milliseconds_; }
 
   static constexpr uint32_t count = 2;
@@ -31,16 +34,19 @@ class Frames {
     VkCommandPool pool = nullptr;
     Commands commands;
     Uploads uploads;
-    VkQueryPool times = nullptr;
+    VkQueryPool clock = nullptr;
+    std::vector<const char*> steps;
     uint64_t batch = 0;
   };
   void begin();
+  void readClock(const Frame& frame);
 
   Device& device_;
   std::array<Frame, count> frames_;
   uint32_t turn_ = 0;
   bool is_open_ = false;
   float milliseconds_ = 0;
+  std::vector<iso_timing> timings_;
 };
 
 }  // namespace iso

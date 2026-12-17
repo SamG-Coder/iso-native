@@ -28,6 +28,7 @@ class Engine {
   bool isHidden(const iso_camera& camera, Vec3 feet);
   void describe(iso_engine_info& info) const;
   void measure(iso_stats& stats) const;
+  const std::vector<iso_timing>& timings() const { return frames_.timings(); }
 
   uint32_t loadModel(std::span<const std::byte> glb, uint32_t skeleton_of);
   void releaseModel(uint32_t number);

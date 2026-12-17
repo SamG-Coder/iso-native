@@ -46,7 +46,7 @@ class Renderer {
 
   gpu::View viewOf(const Projection& camera, const Projection& past, const Scene& scene, bool starts_over) const;
   void lookAround(const Projection& camera);
-  void cull(Commands& commands, const Projection& camera);
+  void cull(Commands& commands);
   void rasterise(Commands& commands);
   void trace(Commands& commands);
   void present(Commands& commands, double softness);

@@ -144,14 +144,17 @@ void Renderer::render(const Projection& camera, const Scene& scene,
   // Poses the characters and lets them stir the water around the first of them.
   actors_.update(camera, scene.time, wading_, everyone, view);
   const Vec3 middle = actors_.first() ? actors_.first()->position : camera.target;
+  frames_.mark("uploads");
   wake_.update(commands, land_, {middle.x, middle.z}, clamp(scene.time - time_.value_or(scene.time), 0, 0.1));
   time_ = scene.time;
   view.wake = wake_.view();
   view_[frames_.turn()].map<View>()[0] = view;
 
   if (!scene.is_finished) {
-    cull(commands, camera);
+    cull(commands);
+    frames_.mark("cull");
     rasterise(commands);
+    frames_.mark("rasterise");
     trace(commands);
     previous_ = camera;
     frame_++;
@@ -159,10 +162,16 @@ void Renderer::render(const Projection& camera, const Scene& scene,
   // Characters are drawn and lit anew every frame, also over an image that is finished.
   if (actors_.first()) {
     actors_.draw(commands, this->view());
+    frames_.mark("characters");
     actors_.light(commands, rays());
+    frames_.mark("light on characters");
   }
-  if (water_in_view_) waves_.update(commands, scene.time);
+  if (water_in_view_) {
+    waves_.update(commands, scene.time);
+    frames_.mark("waves");
+  }
   present(commands, scene.softness);
+  frames_.mark("present");
 }
 
 View Renderer::viewOf(const Projection& camera, const Projection& past, const Scene& scene, bool starts_over) const {
@@ -272,7 +281,7 @@ void Renderer::lookAround(const Projection& camera) {
   }
 }
 
-void Renderer::cull(Commands& commands, const Projection&) {
+void Renderer::cull(Commands& commands) {
   const VkDrawIndirectCommand nothing{.vertexCount = 4};
   vkCmdUpdateBuffer(commands.handle, draw_.handle, 0, sizeof nothing, &nothing);
   commands.sync();
@@ -319,27 +328,32 @@ void Renderer::trace(Commands& commands) {
   commands.use(bridge_, {view(), t.albedo, t.normal, t.carried[before], t.light[before], t.sunlight, t.queue});
   commands.dispatch(across, down);
   commands.sync();
+  frames_.mark("bridge");
   commands.use(sun_, rays, Bounds{t.albedo, t.normal, t.depth, t.queue, t.sunlight});
   commands.dispatch(t.queue);
   commands.use(cache_, rays);
   commands.dispatch(CACHE_SIDE / 4, (CACHE_LAYERS / CACHE_SLICES + 3) / 4, CACHE_SIDE / 4);
   commands.sync();
+  frames_.mark("sun and cache");
   commands.use(light_, rays,
                Bounds{t.albedo, t.normal, t.depth, t.sunlight, t.light[before], t.mean_albedo[before], t.light[now],
                       t.mean_albedo[now], t.irradiance[0], t.carried[before], t.carried[now]});
   commands.dispatch(across, down);
   commands.sync();
+  frames_.mark("light");
   if (water_in_view_) {
     commands.use(water_, rays,
                  Bounds{t.albedo, t.normal, t.depth, t.light[before], t.light[now], t.bed[before], t.mirror[before],
                         t.water[before], t.bed[now], t.mirror[now], t.water[now]});
     commands.dispatch(across, down);
+    frames_.mark("water");
   }
   for (uint32_t i = 0; i < filters_.size(); i++) {
     commands.use(filters_[i], {view(), t.irradiance[i % 2], t.normal, t.irradiance[1 - i % 2]});
     commands.dispatch(across, down);
     commands.sync();
   }
+  frames_.mark("filter");
 }
 
 void Renderer::present(Commands& commands, double softness) {

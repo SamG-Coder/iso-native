@@ -276,6 +276,15 @@ typedef struct iso_stats {
 
 ISO_API iso_result iso_get_stats(iso_engine* engine, iso_stats* stats);
 
+/* How long each step of a frame took on the graphics card. The names live as long as the library. */
+typedef struct iso_timing {
+  const char* name;
+  float milliseconds;
+} iso_timing;
+
+/* Writes up to `capacity` of them, in the order in which they ran, and how many there are. */
+ISO_API iso_result iso_get_timings(iso_engine* engine, iso_timing* timings, uint32_t capacity, uint32_t* count);
+
 /* --- Models and actors -------------------------------------------------------------------------- */
 
 typedef uint32_t iso_model;  /* what a .glb file holds: meshes, a skeleton and clips */
